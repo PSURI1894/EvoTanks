@@ -3,6 +3,16 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks
 from pydantic import BaseModel
 from typing import Dict
 import numpy as np
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],   # OK for demo. Use specific origins in production.
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 # In-memory starter backend for EvoTanks
 app = FastAPI(title="EvoTanks Backend (Starter)")
