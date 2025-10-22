@@ -5,6 +5,9 @@ from typing import Dict
 import numpy as np
 from fastapi.middleware.cors import CORSMiddleware
 
+# In-memory starter backend for EvoTanks
+app = FastAPI(title="EvoTanks Backend (Starter)")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],   # OK for demo. Use specific origins in production.
@@ -12,10 +15,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-# In-memory starter backend for EvoTanks
-app = FastAPI(title="EvoTanks Backend (Starter)")
 
 JOBS: Dict[str, Dict] = {}
 GENOMES: Dict[str, Dict] = {}
