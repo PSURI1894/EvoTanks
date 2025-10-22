@@ -38,5 +38,3 @@ Notes:
 - For production: replace in-memory with Postgres, use Celery for workers, persist genomes, and secure endpoints.
 - The frontend is minimal and demonstrates starting a job and receiving WebSocket updates. It can be improved/extended.
 
-Contact:
-- If you want the fully production-ready stack (Postgres, Celery, Redis, persisted models, self-play), reply and I will generate it.
