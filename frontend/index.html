@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>EvoTanks Frontend (Minimal)</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#111;color:#eee;padding:18px;}
+    .panel{background:#1e1e1e;padding:12px;border-radius:8px;max-width:760px;}
+    input,button{padding:8px;margin:6px 0;border-radius:6px;border:0}
+    #log{white-space:pre-wrap;background:#0e0e0e;padding:10px;border-radius:6px;height:240px;overflow:auto}
+  </style>
+</head>
+<body>
+  <h2>EvoTanks — Frontend (Minimal)</h2>
+  <div class="panel">
+    <label>Backend Base URL: <input id="base" value="http://localhost:8000" style="width:60%"/></label><br/>
+    <label>Population: <input id="pop" value="28" type="number"/></label>
+    <label>Generations: <input id="gens" value="40" type="number"/></label><br/>
+    <label>Mutation Rate: <input id="mrate" value="0.06" step="0.01" type="number"/></label>
+    <label>Mutation Scale: <input id="mscale" value="0.4" step="0.1" type="number"/></label><br/>
+    <button id="start">Start Training</button>
+    <button id="list">List Genomes</button>
+    <div id="status">Status: idle</div>
+    <h3>Logs</h3>
+    <div id="log"></div>
+  </div>
+
+  <script>
+    const logEl = document.getElementById('log');
+    function log(s){ logEl.textContent += s + '\n'; logEl.scrollTop = logEl.scrollHeight; }
+
+    document.getElementById('start').onclick = async ()=>{
+      const base = document.getElementById('base').value;
+      const body = {
+        pop_size: parseInt(document.getElementById('pop').value),
+        gens: parseInt(document.getElementById('gens').value),
+        mutation_rate: parseFloat(document.getElementById('mrate').value),
+        mutation_scale: parseFloat(document.getElementById('mscale').value),
+        eval_time: 4.0
+      };
+      log('Requesting train job...');
+      const res = await fetch(base + '/api/train', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      const j = await res.json();
+      if(j.job_id){ log('Job queued: ' + j.job_id); document.getElementById('status').textContent = 'Job: ' + j.job_id; connectWS(base, j.job_id); }
+      else { log('Error: ' + JSON.stringify(j)); }
+    };
+
+    function connectWS(base, jobId){
+      const ws = new WebSocket(base.replace('http','ws') + '/ws/jobs/' + jobId);
+      ws.onopen = ()=>{ log('WS connected for job ' + jobId); }
+      ws.onmessage = (ev)=>{ const msg = JSON.parse(ev.data); log('WS: ' + JSON.stringify(msg)); }
+      ws.onclose = ()=>{ log('WS closed'); }
+    }
+
+    document.getElementById('list').onclick = async ()=>{
+      const base = document.getElementById('base').value;
+      const res = await fetch(base + '/api/genomes');
+      const arr = await res.json();
+      log('Saved genomes: ' + JSON.stringify(arr,null,2));
+    };
+  </script>
+</body>
+</html>

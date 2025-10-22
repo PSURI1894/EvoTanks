@@ -1,0 +1,120 @@
+$demo = @'
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>EvoTanks Demo Player</title>
+  <style>body{background:#111;color:#eee;font-family:Arial} canvas{background:#ddd;display:block;margin:12px auto;border:1px solid #222}</style>
+</head>
+<body>
+  <h2 style="text-align:center">EvoTanks — Demo Player</h2>
+  <div style="text-align:center">
+    <input id="file" type="file" accept=".json"/>
+    <button id="run">Run Demo</button>
+    <div id="info" style="margin-top:6px"></div>
+  </div>
+  <canvas id="cv" width="800" height="480"></canvas>
+
+<script>
+let genome = null;
+document.getElementById('file').addEventListener('change', async (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  const txt = await f.text();
+  const obj = JSON.parse(txt);
+  if(Array.isArray(obj)) genome = Float32Array.from(obj);
+  else if(obj.genome) genome = Float32Array.from(obj.genome);
+  else { document.getElementById('info').textContent='Unknown file format'; return; }
+  document.getElementById('info').textContent = 'Loaded genome. length=' + genome.length;
+});
+
+function genomeToNet(gen){
+  const INP=6, HID=8, OUT=3;
+  let idx=0;
+  const W1 = new Float32Array(HID*INP); for(let i=0;i<W1.length;i++) W1[i]=gen[idx++];
+  const W2 = new Float32Array(OUT*HID); for(let i=0;i<W2.length;i++) W2[i]=gen[idx++];
+  const b1 = new Float32Array(HID); for(let i=0;i<HID;i++) b1[i]=gen[idx++];
+  const b2 = new Float32Array(OUT); for(let i=0;i<OUT;i++) b2[i]=gen[idx++];
+  return {W1,W2,b1,b2,INP,HID,OUT};
+}
+function activate(net,input){
+  const {W1,W2,b1,b2,INP,HID,OUT} = net;
+  const h = new Float32Array(HID);
+  for(let i=0;i<HID;i++){
+    let s=b1[i];
+    for(let j=0;j<INP;j++) s += net.W1 ? W1[i*INP + j]*input[j] : W1[i*INP + j]*input[j];
+    h[i] = Math.tanh(s);
+  }
+  const out = new Float32Array(OUT);
+  for(let i=0;i<OUT;i++){
+    let s=b2[i];
+    for(let j=0;j<HID;j++) s += W2[i*HID + j]*h[j];
+    out[i] = Math.tanh(s);
+  }
+  return out;
+}
+
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+
+document.getElementById('run').onclick = ()=>{
+  if(!genome){ 
+    // if the file wasn't selected, try auto-loading best_genome.json if present
+    fetch('best_genome.json').then(r=>r.ok ? r.json() : Promise.reject('no file')).then(obj=>{
+      if(Array.isArray(obj)) genome = Float32Array.from(obj);
+      else if(obj.genome) genome = Float32Array.from(obj.genome);
+      else throw 'bad format';
+      document.getElementById('info').textContent = 'Loaded best_genome.json. length=' + genome.length;
+      runDemo(genome);
+    }).catch(e=>alert('Load a genome JSON file or ensure frontend/best_genome.json exists.')); 
+    return;
+  }
+  runDemo(genome);
+};
+
+function runDemo(gen){
+  const net = genomeToNet(gen);
+  let tank = {x:120,y:canvas.height/2,angle:0,vx:0,vy:0};
+  const target = {x:canvas.width-120,y:canvas.height/2};
+  let t=0, dt=1/30;
+  function step(){
+    function rayDist(x,y,ang){
+      let max = 300; let step = 8;
+      for(let i=1;i<max;i++){
+        const px = x + Math.cos(ang)*i*step, py = y + Math.sin(ang)*i*step;
+        if(px<0||py<0||px>canvas.width||py>canvas.height) return i*step;
+      }
+      return max*step;
+    }
+    const front = rayDist(tank.x,tank.y,tank.angle)/400;
+    const left = rayDist(tank.x,tank.y,tank.angle - Math.PI*0.45)/400;
+    const right = rayDist(tank.x,tank.y,tank.angle + Math.PI*0.45)/400;
+    const angRel = Math.atan2(Math.sin(Math.atan2(target.y-tank.y,target.x-tank.x)-tank.angle),Math.cos(Math.atan2(target.y-tank.y,target.x-tank.x)-tank.angle))/Math.PI;
+    const distE = Math.hypot(target.x-tank.x,target.y-tank.y)/600;
+    const speed = Math.hypot(tank.vx,tank.vy)/200;
+    const inp = new Float32Array([front,left,right,angRel,distE,speed]);
+    const out = activate(net, inp);
+    const steer = out[0], thrust = out[1];
+    tank.angle += steer * 2.0 * dt;
+    tank.vx += Math.cos(tank.angle) * (thrust*100.0) * dt;
+    tank.vy += Math.sin(tank.angle) * (thrust*100.0) * dt;
+    tank.x += tank.vx*dt; tank.y += tank.vy*dt;
+    tank.x = Math.max(10, Math.min(canvas.width-10, tank.x));
+    tank.y = Math.max(10, Math.min(canvas.height-10, tank.y));
+    drawFrame();
+    t += dt;
+    if(t < 8.0) requestAnimationFrame(step);
+  }
+  function drawFrame(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#d33'; ctx.beginPath(); ctx.arc(target.x,target.y,10,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#2b65ec'; ctx.beginPath(); ctx.arc(tank.x,tank.y,12,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.moveTo(tank.x,tank.y); ctx.lineTo(tank.x + Math.cos(tank.angle)*18, tank.y + Math.sin(tank.angle)*18); ctx.stroke();
+  }
+  step();
+}
+</script>
+</body>
+</html>
+'@
+
+Set-Content -Path .\frontend\demo.html -Value $demo -Encoding UTF8
